@@ -1,0 +1,6 @@
+[tool.vercel]
+# O arquivo principal se chama radar_servidor.py (não um dos nomes que o Vercel procura
+# automaticamente, tipo main.py ou app.py) — esta linha diz onde achar o `app` do FastAPI,
+# sem precisar renomear o arquivo e sem quebrar o jeito que você já roda localmente
+# (uvicorn radar_servidor:app --reload).
+entrypoint = "radar_servidor:app"

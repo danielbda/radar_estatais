@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar das Estatais — ao vivo</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 900px; margin: 32px auto; padding: 0 20px; color: #1b1b1b; background: #fafafa; }
+  header { border-bottom: 3px solid #1C2B45; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+  header h1 { margin: 0; color: #1C2B45; font-size: 1.5rem; }
+  .controles { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid #e2e2e2; border-radius: 8px; padding: 14px 18px; margin-bottom: 24px; }
+  .controles label { font-size: 0.85rem; color: #444; display: flex; flex-direction: column; gap: 4px; }
+  .controles input, .controles select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 0.9rem; }
+  .controles button { background: #1C2B45; color: #fff; border: none; padding: 9px 18px; border-radius: 5px; font-size: 0.9rem; cursor: pointer; align-self: flex-end; }
+  .controles button:hover { background: #2a3f66; }
+  .controles button:disabled { background: #999; cursor: default; }
+  .status { font-size: 0.85rem; color: #666; margin-bottom: 16px; min-height: 1.2em; }
+  .status.erro { color: #a33; }
+  section.estatal { margin-bottom: 24px; background: #fff; border: 1px solid #e2e2e2; border-radius: 8px; padding: 16px 20px; }
+  section.estatal h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: #1C2B45; }
+  .contagem { color: #999; font-weight: normal; font-size: 0.85rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.noticia { padding: 10px 0; border-top: 1px solid #f0f0f0; }
+  li.noticia:first-child { border-top: none; }
+  li.noticia a { color: #1a1a1a; text-decoration: none; font-weight: 500; }
+  li.noticia a:hover { color: #B08D57; text-decoration: underline; }
+  li.noticia .meta { color: #888; font-size: 0.8rem; margin-top: 3px; }
+  .vazio { color: #888; font-style: italic; }
+  .erros-box { background: #fff4f4; border: 1px solid #f0c0c0; border-radius: 8px; padding: 12px 16px; margin-top: 20px; font-size: 0.85rem; color: #822; }
+
+  .destaques { background: #fff; border: 2px solid #B08D57; border-radius: 8px; padding: 16px 20px; margin-bottom: 28px; }
+  .destaques h2 { margin: 0 0 4px 0; font-size: 1.05rem; color: #1C2B45; }
+  .destaques .subtitulo { color: #777; font-size: 0.8rem; margin-bottom: 12px; }
+  .destaques ul { display: flex; flex-direction: column; gap: 10px; }
+  .destaques li.noticia { border-top: 1px solid #f0e6d2; padding-top: 10px; }
+  .destaques li.noticia:first-child { border-top: none; padding-top: 0; }
+  .badge { display: inline-block; background: #B08D57; color: #fff; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; padding: 2px 7px; border-radius: 10px; margin-right: 5px; margin-top: 4px; }
+  .badge.sigla { background: #1C2B45; }
+  .temas-empresa { margin: -4px 0 10px 0; font-size: 0.78rem; color: #666; }
+  .temas-empresa strong { color: #444; font-weight: 600; margin-right: 6px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Radar das Estatais</h1>
+    <div id="resumo" style="color:#555; font-size:0.9rem;"></div>
+  </header>
+
+  <div class="controles">
+    <label>Janela de tempo
+      <select id="horas">
+        <option value="24" selected>Últimas 24 horas</option>
+        <option value="48">Últimas 48 horas</option>
+        <option value="72">Últimos 3 dias</option>
+        <option value="168">Últimos 7 dias</option>
+        <option value="720">Últimos 30 dias</option>
+        <option value="4380">Últimos 6 meses</option>
+        <option value="8760">Último ano</option>
+      </select>
+    </label>
+    <label>Modo de busca
+      <select id="modo">
+        <option value="ambos" selected>Sigla + nome completo</option>
+        <option value="sigla">Só sigla</option>
+        <option value="nome_completo">Só nome completo</option>
+      </select>
+    </label>
+    <label>Filtrar estatais (opcional)
+      <input id="siglas" type="text" placeholder="ex.: Conab, EBC (vazio = todas)" style="width:220px;">
+    </label>
+    <button id="btnBuscar">Buscar agora</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="resultado"></div>
+
+<script>
+const elHoras = document.getElementById('horas');
+const elModo = document.getElementById('modo');
+const elSiglas = document.getElementById('siglas');
+const elBtn = document.getElementById('btnBuscar');
+const elStatus = document.getElementById('status');
+const elResultado = document.getElementById('resultado');
+const elResumo = document.getElementById('resumo');
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.innerText = s ?? '';
+  return d.innerHTML;
+}
+
+function formatarData(iso) {
+  if (!iso) return 'data não identificada';
+  const d = new Date(iso);
+  return d.toLocaleString('pt-BR');
+}
+
+async function buscar() {
+  const horas = elHoras.value;
+  const modo = elModo.value;
+  const siglas = elSiglas.value.trim();
+
+  elBtn.disabled = true;
+  elStatus.className = 'status';
+  elStatus.textContent = 'Procurando...';
+  elResultado.innerHTML = '';
+
+  const params = new URLSearchParams({ horas, modo });
+  if (siglas) params.set('siglas', siglas);
+
+  try {
+    const resp = await fetch(`/api/buscar?${params.toString()}`);
+    if (!resp.ok) {
+      const texto = await resp.text();
+      throw new Error(`Servidor respondeu ${resp.status}: ${texto}`);
+    }
+    const dados = await resp.json();
+    renderizar(dados);
+  } catch (e) {
+    elStatus.className = 'status erro';
+    elStatus.textContent = `Falhou: ${e.message}. Confira se o servidor (radar_servidor.py) está rodando e se sua rede alcança news.google.com.`;
+  } finally {
+    elBtn.disabled = false;
+  }
+}
+
+function renderizar(dados) {
+  // Mostramos só o que bateu em alguma categoria de prioridade — a lista crua com tudo que o
+  // Google devolveu tende a ficar muito ruidosa pra acompanhamento. "Relevante" aqui é definido
+  // pelas categorias do servidor (concurso público, déficit/financeiro, licitação, PPP/concessão
+  // etc.), não um corte por achismo do front-end.
+  const relevantes = (dados.noticias || [])
+    .filter(n => n.relevancia && n.relevancia.length > 0)
+    .sort((a, b) => {
+      if (b.relevancia.length !== a.relevancia.length) return b.relevancia.length - a.relevancia.length;
+      return new Date(b.data_publicacao || 0) - new Date(a.data_publicacao || 0);
+    });
+
+  elResumo.textContent = `Gerado em ${formatarData(dados.gerado_em)} · ${relevantes.length} notícia(s) relevante(s) de ${dados.total_noticias} encontrada(s) no total · janela de ${dados.janela_horas}h`;
+  elStatus.className = 'status';
+  elStatus.textContent = dados.total_erros > 0
+    ? `Busca concluída com ${dados.total_erros} estatal(is) com erro de requisição (ver abaixo).`
+    : 'Busca concluída.';
+
+  if (relevantes.length === 0) {
+    elResultado.innerHTML = "<p class='vazio'>Nenhuma notícia relevante nessa janela de tempo (de um total de " + dados.total_noticias + " encontrada(s) — nenhuma bateu em alguma categoria de prioridade).</p>";
+  } else {
+    let html = '';
+
+    // Agrupa só as notícias relevantes por estatal — empresa sem nenhuma notícia relevante
+    // simplesmente não aparece (é o ruído que estava poluindo a tela antes).
+    const porEstatal = {};
+    for (const n of relevantes) {
+      (porEstatal[n.estatal_sigla] ??= { nome: n.estatal_nome_completo || n.estatal_sigla, itens: [] }).itens.push(n);
+    }
+
+    // Empresas com mais notícia relevante primeiro — proxy simples de "o que mais pede atenção
+    // nesta janela".
+    const grupos = Object.values(porEstatal).sort((a, b) => b.itens.length - a.itens.length);
+
+    for (const { nome, itens } of grupos) {
+      html += `<section class="estatal"><h2>${escapeHtml(nome)} <span class="contagem">(${itens.length})</span></h2>`;
+
+      // Box de "temas relevantes" por empresa: junta, sem repetir, todas as categorias que
+      // bateram em alguma notícia desta empresa nesta janela de tempo.
+      const temasDaEmpresa = [...new Set(itens.flatMap(n => n.relevancia || []))];
+      html += `<div class="temas-empresa"><strong>Temas identificados:</strong>${temasDaEmpresa.map(t => `<span class="badge">${escapeHtml(t)}</span>`).join('')}</div>`;
+
+      html += '<ul>';
+      for (const n of itens) {
+        const badges = (n.relevancia || []).map(c => `<span class="badge">${escapeHtml(c)}</span>`).join('');
+        html += `<li class="noticia">
+          <a href="${escapeHtml(n.link_google)}" target="_blank" rel="noopener">${escapeHtml(n.titulo)}</a>
+          <div class="meta">${escapeHtml(n.fonte || 'fonte não identificada')} · ${formatarData(n.data_publicacao)}</div>
+          ${badges ? `<div>${badges}</div>` : ''}
+        </li>`;
+      }
+      html += '</ul></section>';
+    }
+    elResultado.innerHTML = html;
+  }
+
+  if (dados.total_erros > 0) {
+    let html = "<div class='erros-box'><strong>Estatais com erro de requisição:</strong><ul>";
+    for (const e of dados.erros) {
+      html += `<li>${escapeHtml(e.sigla)}: ${escapeHtml(e.erro)}</li>`;
+    }
+    html += '</ul></div>';
+    elResultado.innerHTML += html;
+  }
+}
+
+elBtn.addEventListener('click', buscar);
+</script>
+</body>
+</html>
