@@ -1,3 +1,18 @@
+[project]
+name = "radar-estatais"
+version = "0.1.0"
+requires-python = ">=3.12"
+# O Vercel usa ESTA lista pra instalar as dependências (confirmado pelo log de build: "Installing
+# required dependencies from pyproject.toml..."). Quando existe um pyproject.toml no projeto,
+# ele manda nas dependências, e o requirements.txt ao lado é ignorado — por isso as duas listas
+# precisam ficar iguais, senão uma delas fica desatualizada sem avisar ninguém.
+dependencies = [
+    "fastapi",
+    "pandas",
+    "requests",
+    "openpyxl",
+]
+
 [tool.vercel]
 # O arquivo principal se chama radar_servidor.py (não um dos nomes que o Vercel procura
 # automaticamente, tipo main.py ou app.py) — esta linha diz onde achar o `app` do FastAPI,
