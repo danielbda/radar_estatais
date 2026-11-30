@@ -11,6 +11,11 @@ dependencies = [
     "pandas",
     "requests",
     "openpyxl",
+    # Sem esta aqui, o FastAPI aceita a rota /login normalmente, mas quebra (500) especificamente
+    # na linha que lê o formulário (request.form()) — é uma dependência separada do FastAPI em
+    # si, só usada quando o código precisa ler dado de formulário HTML. Encontrado ao testar o
+    # login de verdade no Vercel em 2026-11-30.
+    "python-multipart",
 ]
 
 [tool.vercel]

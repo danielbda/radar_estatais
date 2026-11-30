@@ -2,3 +2,4 @@ fastapi
 pandas
 requests
 openpyxl
+python-multipart
